@@ -1,0 +1,14 @@
+{
+  "name": "bknight",
+  "version": "3.0.0",
+  "private": true,
+  "description": "Cảnh báo nghi ngờ té ngã bằng radar 2D, không camera",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "start": "node backend/app/server.js",
+    "radar": "node backend/bridge/start.js",
+    "test": "node --test",
+    "cham-diem": "node scripts/kiem-thu/cham_diem.js",
+    "build:web": "node scripts/build-cloud-portal.js"
+  }
+}

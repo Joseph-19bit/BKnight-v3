@@ -1,0 +1,16 @@
+{
+  "name": "BKnight, cảnh báo nghi ngờ té ngã",
+  "short_name": "BKnight",
+  "lang": "vi",
+  "start_url": "/portal.html",
+  "display": "standalone",
+  "background_color": "#14213a",
+  "theme_color": "#14213a",
+  "icons": [
+    {
+      "src": "/ui-ux/assets/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

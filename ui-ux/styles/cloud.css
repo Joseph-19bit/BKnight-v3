@@ -1,0 +1,14 @@
+/* Trang công khai của bản đám mây. */
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; min-height: 100vh; display: grid; background: var(--night); color: var(--night-text); font: 400 var(--step-m)/1.6 var(--font); }
+main { width: 100%; max-width: 38rem; margin: auto; padding: 2.5rem 1.25rem; display: grid; gap: 1.5rem; }
+h1, p { margin: 0; } h1 { font-size: var(--step-xxl); font-weight: 800; line-height: 1.1; }
+.lead { font-size: var(--step-l); line-height: 1.5; }
+section { display: grid; gap: 0.6rem; padding: 1.25rem; background: var(--night-room); border: 3px solid var(--night-line); }
+.state { font-size: var(--step-xl); font-weight: 600; line-height: 1.25; } .state.online { color: var(--lamp); }
+.warning { font-weight: 600; }
+svg { width: 100%; max-width: 18rem; } svg[visibility='hidden'] { display: none; } .seen { fill: rgb(242 182 90 / 0.1); stroke: var(--night-line); stroke-width: 4; } #spot { fill: #ffe3ae; }
+.small { font-size: var(--step-s); color: var(--night-soft); } meter { width: 8rem; vertical-align: middle; }
+a { color: inherit; display: inline-flex; align-items: center; min-height: 48px; margin-right: 1.25rem; } .button { padding: 0 1.1rem; border-radius: 6px; background: var(--lamp); color: #2c1c02; font-weight: 600; text-decoration: none; }
+:focus-visible { outline: 3px solid var(--lamp); outline-offset: 2px; }

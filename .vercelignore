@@ -1,0 +1,10 @@
+/*
+!/api/
+!/api/**
+!/backend/
+/backend/*
+!/backend/cloud/
+!/backend/cloud/**
+!/public/
+!/public/**
+!/vercel.json

@@ -1,0 +1,34 @@
+@font-face { font-family: 'Be Vietnam Pro'; font-weight: 400; font-display: swap; src: url('../assets/fonts/be-vietnam-pro-vietnamese-400-normal.woff2') format('woff2'); unicode-range: U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+1EA0-1EF9, U+20AB; }
+@font-face { font-family: 'Be Vietnam Pro'; font-weight: 400; font-display: swap; src: url('../assets/fonts/be-vietnam-pro-latin-400-normal.woff2') format('woff2'); unicode-range: U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2C6, U+2DA, U+2DC, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2039-203A, U+20AC, U+2122, U+2212; }
+@font-face { font-family: 'Be Vietnam Pro'; font-weight: 600; font-display: swap; src: url('../assets/fonts/be-vietnam-pro-vietnamese-600-normal.woff2') format('woff2'); unicode-range: U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+1EA0-1EF9, U+20AB; }
+@font-face { font-family: 'Be Vietnam Pro'; font-weight: 600; font-display: swap; src: url('../assets/fonts/be-vietnam-pro-latin-600-normal.woff2') format('woff2'); unicode-range: U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2C6, U+2DA, U+2DC, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2039-203A, U+20AC, U+2122, U+2212; }
+@font-face { font-family: 'Be Vietnam Pro'; font-weight: 800; font-display: swap; src: url('../assets/fonts/be-vietnam-pro-vietnamese-800-normal.woff2') format('woff2'); unicode-range: U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+308-309, U+323, U+1EA0-1EF9, U+20AB; }
+@font-face { font-family: 'Be Vietnam Pro'; font-weight: 800; font-display: swap; src: url('../assets/fonts/be-vietnam-pro-latin-800-normal.woff2') format('woff2'); unicode-range: U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2C6, U+2DA, U+2DC, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2039-203A, U+20AC, U+2122, U+2212; }
+
+/* Căn phòng ban đêm: đêm, đèn vàng, và san hô CHỈ dùng khi nghi ngờ té ngã. Xem ui-ux/specs/ui-ux-spec.md */
+:root {
+  --night: #14213a;
+  --night-deep: #0d172b;
+  --night-room: #1d2d4d;
+  --night-line: #51658f;
+  --night-text: #e6ecf6;
+  --night-soft: #b4c0d6;
+  --lamp: #f2b65a;
+  --lamp-ink: #7a4e08;
+  --lamp-wash: #fff3d9;
+  --coral: #c93a2b;
+  --coral-deep: #9f2a1e;
+  --leaf: #1f6b4f;
+  --mist: #eef1f6;
+  --paper: #ffffff;
+  --ink: #17233b;
+  --ink-soft: #4d5b75;
+  --line: #cfd7e4;
+  --focus: #2f6fdb;
+  --font: 'Be Vietnam Pro', 'Segoe UI', system-ui, sans-serif;
+  --step-s: 0.9375rem;
+  --step-m: 1.0625rem;
+  --step-l: 1.3125rem;
+  --step-xl: 1.75rem;
+  --step-xxl: 2.5rem;
+}

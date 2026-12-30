@@ -1,0 +1,50 @@
+┌─────────┬─────────────────────────────────────────────────────┬──────────────┬───────────┬────────────┬──────────────┬─────────┐
+│ (index) │ Tình huống                                          │ Cần          │ Có báo    │ Trễ TB (s) │ Nhắc xem lại │ Báo sớm │
+├─────────┼─────────────────────────────────────────────────────┼──────────────┼───────────┼────────────┼──────────────┼─────────┤
+│ 0       │ 'Ngã một mình, tín hiệu sạch'                       │ 'BÁO'        │ '98/100'  │ '7.7'      │ 2            │ ''      │
+│ 1       │ 'Ngã một mình, thỉnh thoảng rớt khung'              │ 'BÁO'        │ '100/100' │ '7.7'      │ ''           │ ''      │
+│ 2       │ 'Ngã một mình, radar vẫn thấy'                      │ 'BÁO'        │ '100/100' │ '7.7'      │ ''           │ ''      │
+│ 3       │ 'Ngã một mình, nằm yên nên mất dấu'                 │ 'BÁO'        │ '100/100' │ '7.7'      │ ''           │ ''      │
+│ 4       │ 'Ngã, tín hiệu chập chờn'                           │ 'BÁO'        │ '95/100'  │ '7.7'      │ 3            │ ''      │
+│ 5       │ 'Ngã khi có người khác ngồi yên'                    │ 'BÁO'        │ '95/100'  │ '7.8'      │ 1            │ ''      │
+│ 6       │ 'Ngã khi có người khác đi lại'                      │ 'BÁO'        │ '98/100'  │ '7.8'      │ ''           │ ''      │
+│ 7       │ 'Ngã, người nhà chạy tới đỡ'                        │ 'BÁO'        │ '96/100'  │ '7.7'      │ 4            │ ''      │
+│ 8       │ 'Đi lại bình thường'                                │ 'im lặng'    │ '0/100'   │ ''         │ ''           │ ''      │
+│ 9       │ 'Hai người đi lại, cắt ngang nhau'                  │ 'im lặng'    │ '0/100'   │ ''         │ ''           │ ''      │
+│ 10      │ 'Đi nhanh rồi đứng yên'                             │ 'im lặng'    │ '5/100'   │ ''         │ 100          │ ''      │
+│ 11      │ 'Vào giường ngủ, trở mình'                          │ 'im lặng'    │ '0/100'   │ ''         │ ''           │ ''      │
+│ 12      │ 'Nằm phịch xuống giường'                            │ 'im lặng'    │ '0/100'   │ ''         │ ''           │ ''      │
+│ 13      │ 'Vấp rồi đứng dậy đi tiếp'                          │ 'im lặng'    │ '0/100'   │ ''         │ ''           │ ''      │
+│ 14      │ 'Đi ra khỏi phòng'                                  │ 'im lặng'    │ '0/100'   │ ''         │ ''           │ ''      │
+│ 15      │ 'Khách vào chơi rồi về'                             │ 'im lặng'    │ '0/100'   │ ''         │ ''           │ ''      │
+│ 16      │ 'Phòng trống có nhiễu bóng ma'                      │ 'im lặng'    │ '0/100'   │ ''         │ ''           │ ''      │
+│ 17      │ 'Đi ra ngoài góc quét'                              │ 'im lặng'    │ '0/100'   │ ''         │ ''           │ ''      │
+│ 18      │ 'Qua nhà vệ sinh rồi ra khỏi tầm'                   │ 'im lặng'    │ '0/100'   │ ''         │ ''           │ ''      │
+│ 19      │ 'Bước vội qua nhà vệ sinh rồi mất dấu'              │ 'im lặng'    │ '0/100'   │ ''         │ ''           │ ''      │
+│ 20      │ 'Ra khỏi tầm, radar giữ điểm cuối 1 giây'           │ 'im lặng'    │ '0/100'   │ ''         │ ''           │ ''      │
+│ 21      │ 'Ra khỏi tầm rồi quay lại ngay'                     │ 'im lặng'    │ '0/100'   │ ''         │ ''           │ ''      │
+│ 22      │ 'Ngã trong nhà vệ sinh, 1,5 đến 4 giây sau mất dấu' │ 'BÁO'        │ '98/100'  │ '7.7'      │ ''           │ ''      │
+│ 23      │ 'Ngã trong nhà vệ sinh, radar vẫn thấy'             │ 'BÁO'        │ '95/100'  │ '7.7'      │ ''           │ ''      │
+│ 24      │ 'Ngồi phịch xuống ghế CHƯA khai báo'                │ '(theo dõi)' │ '98/100'  │ '7.8'      │ 1            │ ''      │
+│ 25      │ 'Trượt ngã chậm (khoảng 1,2 m/s)'                   │ '(theo dõi)' │ '0/100'   │ ''         │ 59           │ ''      │
+│ 26      │ 'Té từ giường xuống sàn'                            │ 'BÁO'        │ '98/100'  │ '7.8'      │ 52           │ ''      │
+│ 27      │ 'Té sát tường'                                      │ 'BÁO'        │ '100/100' │ '7.7'      │ ''           │ ''      │
+│ 28      │ 'Té rồi bò một đoạn, nằm lại'                       │ 'BÁO'        │ '98/100'  │ '7.8'      │ 1            │ ''      │
+│ 29      │ 'Té khi có hai người khác (ba người)'               │ 'BÁO'        │ '95/100'  │ '7.7'      │ 5            │ ''      │
+│ 30      │ 'Té, mạng chập chờn (firmware cũ)'                  │ 'BÁO'        │ '71/100'  │ '7.9'      │ 15           │ ''      │
+│ 31      │ 'Đi lại, mạng chập chờn (firmware cũ)'              │ 'im lặng'    │ '0/100'   │ ''         │ ''           │ ''      │
+│ 32      │ 'Cúi nhặt đồ'                                       │ 'im lặng'    │ '0/100'   │ ''         │ ''           │ ''      │
+│ 33      │ 'Ngồi bệt xuống sàn từ tốn'                         │ 'im lặng'    │ '0/100'   │ ''         │ 10           │ ''      │
+│ 34      │ 'Tập thể dục rồi đứng nghỉ'                         │ 'im lặng'    │ '0/100'   │ ''         │ 94           │ ''      │
+│ 35      │ 'Trẻ con chạy rồi dừng ngắn'                        │ 'im lặng'    │ '19/100'  │ ''         │ ''           │ ''      │
+│ 36      │ 'Quạt quay trong vùng bỏ qua'                       │ 'im lặng'    │ '0/100'   │ ''         │ ''           │ ''      │
+│ 37      │ 'Rèm bay gần tường, phòng trống'                    │ 'im lặng'    │ '0/100'   │ ''         │ ''           │ ''      │
+│ 38      │ 'Người thân đỡ dậy ngay'                            │ 'im lặng'    │ '1/100'   │ ''         │ ''           │ ''      │
+│ 39      │ 'Đi ra ngoài lúc đang nhanh, quay lại sau 20 giây'  │ 'im lặng'    │ '0/100'   │ ''         │ ''           │ ''      │
+│ 40      │ 'Té rồi mất dấu ngay lập tức'                       │ '(theo dõi)' │ '0/100'   │ ''         │ ''           │ ''      │
+│ 41      │ 'Thú nuôi phóng rồi nằm'                            │ '(theo dõi)' │ '92/100'  │ ''         │ 30           │ ''      │
+└─────────┴─────────────────────────────────────────────────────┴──────────────┴───────────┴────────────┴──────────────┴─────────┘
+Bộ tình huống của bản 2.1. Té có báo: 975/1000   |   Báo nhầm: 5/1400
+Bộ mở rộng của bản 3.0. Té có báo: 462/500   |   Báo nhầm: 20/900
+Từ lúc té tới lúc báo: trung vị 7.7 giây, 95% số lượt dưới 7.9 giây, lâu nhất 8.9 giây.
+Đây là radar GIẢ LẬP, không phải độ chính xác thực tế.

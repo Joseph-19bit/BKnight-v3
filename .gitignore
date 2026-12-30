@@ -1,0 +1,23 @@
+node_modules/
+.env
+.env.local
+.env.*.local
+dist/
+build/
+.DS_Store
+Thumbs.db
+*.log
+.vscode/
+.idea/
+
+# Runtime SQLite database & local uploaded floorplan backgrounds
+database/data/*.db
+database/data/*.db-wal
+database/data/*.db-shm
+database/data/uploads/*
+database/data/backups/
+/backups/
+
+# Local radar credentials and TLS keys
+.local/
+/firmware/ld2450_s3/local_config.h

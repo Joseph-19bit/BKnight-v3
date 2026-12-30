@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#14213a">
+  <title>BKnight</title>
+  <link rel="icon" href="/ui-ux/assets/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/ui-ux/tokens/design-tokens.css">
+  <link rel="stylesheet" href="/ui-ux/styles/cloud.css">
+  <script src="/dashboard.js" defer></script>
+</head>
+<body>
+  <main>
+    <h1>BKnight</h1>
+    <p class="lead">Radar treo tường để ý căn phòng của người lớn tuổi. Khi nghi ngờ có người té, hệ thống nhắn cho người thân. Không camera, không micro.</p>
+    <section aria-label="Tình trạng radar thử nghiệm">
+      <p id="connection" class="state" role="status">Đang kết nối</p>
+      <p id="assessment">Đang chờ dữ liệu</p>
+      <svg id="target" viewBox="-14 -14 628 628" visibility="hidden" role="img" aria-label="Vị trí mục tiêu trong tầm radar"><path d="M300 0 L600 173 V600 H0 V173 Z" class="seen"/><circle id="spot" r="14"/></svg>
+      <p id="position" hidden></p>
+      <p class="small">Điểm mô hình AI đang thử nghiệm: <span id="score">—</span> <meter id="meter" min="0" max="1" value="0" aria-label="Điểm mô hình AI" hidden></meter></p>
+      <p id="updated" class="small">Chưa nhận dữ liệu.</p>
+      <div id="last-warning" class="small" hidden>Lần mô hình nghi ngờ gần nhất: <span id="last-warning-detail"></span></div>
+    </section>
+    <p><a class="button" href="/portal.html">Đăng nhập quản lý</a> <a href="/portal.html?mode=demo">Xem bản mô phỏng</a></p>
+    <p class="small">Hệ thống có thể bỏ sót hoặc báo nhầm. Không dùng thay cho cấp cứu. Khi khẩn cấp, gọi 115.</p>
+  </main>
+</body>
+</html>
