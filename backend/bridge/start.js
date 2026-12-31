@@ -13,25 +13,27 @@ const { DeviceRegistry } = require('./device_registry');
 const { DevicePool } = require('./device_pool');
 const { RadarRecording } = require('./recording');
 const { ModelShadow } = require('./model_shadow');
-const { cloudSnapshot, createCloudPublisher } = require('./cloud_publisher');
+const { exhibition, createCloudPublisher } = require('./cloud_publisher');
 const log = require('../services/logger');
 
 async function main() {
   installCrashHandlers(); log.toFile(path.join(LOCAL_DIR, 'logs', 'radar.log'));
   const cloud = readJson(path.join(LOCAL_DIR, 'cloud-link.json'), {}), model = readJson(path.join(LOCAL_DIR, 'model-test.json'), {});
-  const publish = createCloudPublisher(process.env.CLOUD_INGEST_URL || cloud.url, process.env.CLOUD_INGEST_TOKEN || cloud.token);
+  const key = readJson(path.join(LOCAL_DIR, 'exhibition.json'), {}).token;
+  const publish = key ? createCloudPublisher('https://opc-2026.vercel.app/api/live', key) : null;
   const recording = new RadarRecording(path.join(LOCAL_DIR, 'recordings'));
   const modelShadow = model.python ? new ModelShadow(model.python, path.join(ROOT, 'scripts', 'radar_model_worker.py')) : null;
 
   const app = createAppServer({ dbPath: path.join(LOCAL_DIR, 'radar-live-prototype.db'), hardwareMode: true, recording, modelShadow, seedDemo: false });
   app.db.exec("UPDATE devices SET status = 'OFFLINE', last_heartbeat_at = 0");
-  let publishedAt = 0;
+  const show = exhibition(publish);
   app.pool = new DevicePool({ app, registry: new DeviceRegistry(), onFrame: (roomId, frame, snapshot) => {
     recording.add(roomId, frame.targets, frame.tsMs, snapshot?.state || null);
     app.setupWalk.add(roomId, frame.targets);
-    if (publish && roomId === app.pipeline.activeRoomId && Date.now() - publishedAt > 2000) { publishedAt = Date.now(); void publish(cloudSnapshot(modelShadow?.snapshot(), frame.targets, Date.now(), { position: cloud.publishPosition === true })); }
+    show.update(roomId, frame, snapshot, roomId === app.pipeline.activeRoomId ? modelShadow?.snapshot() : null);
   } });
 
+  app.pool.exhibition = show;
   await app.start(port);
   app.pool.start();
   log.info(`BKnight đang chạy: http://localhost:${port}`); openBrowser(port);
@@ -39,12 +41,12 @@ async function main() {
   if (!app.pool.registry.list().length) log.info('Chưa gắn radar nào. Mở trang web và làm theo các bước cài đặt.');
 
   let stopPortal, demo;
-  if (cloud.portalEnabled && publish) {
+  if (cloud.portalEnabled && cloud.url && cloud.token) {
     demo = createAppServer({ botOptions: false, dbPath: path.join(LOCAL_DIR, 'portal-demo.db'), seedDemo: true, customNotifier: { name: 'Demo', send: async () => ({ ok: true, mode: 'SIMULATED' }), getStatus: () => ({ name: 'Demo', configured: false, mode: 'SIMULATED', demo: true }) } });
     await demo.start(0);
     stopPortal = require('./portal_relay').startPortalRelay({ url: cloud.url.replace(/\/live$/, '/portal'), token: cloud.token, webPort: port, demoPort: demo.server.address().port });
   }
-  const stop = async () => { stopPortal?.(); recording.stop(); modelShadow?.close(); await demo?.close(); await app.close(); process.exit(0); };
+  const stop = async () => { show.stop(); stopPortal?.(); recording.stop(); modelShadow?.close(); await demo?.close(); await app.close(); process.exit(0); };
   process.once('SIGINT', stop); process.once('SIGTERM', stop);
 }
 

@@ -1,26 +1,45 @@
-const STATUSES = new Set(['scored', 'waiting', 'unavailable', 'error']);
+const { monoNow, toWall } = require('../config/clock');
 
-/**
- * Dữ liệu công khai của bản đám mây. Mặc định KHÔNG kèm tọa độ: vị trí sinh hoạt là chuyện riêng của gia đình.
- * position chỉ bật khi đặt "publishPosition": true trong .local/cloud-link.json, với sự đồng ý của người trong phòng.
- */
-function cloudSnapshot(model, targets, now = Date.now(), { position = false } = {}) {
-  const status = STATUSES.has(model?.status) ? model.status : 'unavailable';
-  const fresh = status === 'scored' && Number.isFinite(model.tsMs) &&
-    model.tsMs <= now && now - model.tsMs <= 3000 && targets?.length === 1;
-  const result = { tsMs: fresh ? model.tsMs : now, status: status === 'scored' && !fresh ? 'waiting' : status };
-  const warning = model?.warnings?.[0];
-  if (Number.isFinite(warning?.tsMs) && warning.tsMs <= now && Number.isFinite(warning.score) &&
-      warning.score >= 0 && warning.score <= 1) result.lastWarning = { tsMs: warning.tsMs, score: warning.score };
-  if (Number.isFinite(model?.threshold) && model.threshold >= 0 && model.threshold <= 1) result.threshold = model.threshold;
-  if (fresh && Number.isFinite(model.score) && model.score >= 0 && model.score <= 1 && typeof model.suspected === 'boolean') {
-    result.score = model.score;
-    result.suspected = model.suspected;
-    if (position && [model.xMm, model.yMm, model.speedCms].every(Number.isFinite)) {
-      Object.assign(result, { xMm: model.xMm, yMm: model.yMm, speedCms: model.speedCms });
+function cloudSnapshot(model, frame, snapshot, now = monoNow()) {
+  const fresh = model?.status === 'scored' && model.tsMs <= now && now - model.tsMs < 3000 &&
+    frame.targets.length === 1 && Number.isFinite(model.score) && model.score >= 0 && model.score <= 1;
+  const state = snapshot?.state;
+  return {
+    version:2, sharing:true, tsMs:Math.round(toWall(frame.tsMs)),
+    targets:frame.targets.map(t => ({ x:t.x_mm/1000, y:t.y_mm/1000, speed:t.speed_cms/100 })),
+    state:['CONFIRMED_ALERT','ESCALATED','ACKNOWLEDGED'].includes(state) ? 'alert' :
+      ['PRE_ALERT','SUSPECT'].includes(state) ? 'suspect' :
+      ['NORMAL','RESOLVED'].includes(state) ? 'monitoring' : 'unknown',
+    status:fresh ? 'scored' : !model || model.status === 'unavailable' ? 'unavailable' :
+      model.status === 'error' ? 'error' : 'waiting',
+    ...(fresh ? { score:model.score } : {})
+  };
+}
+
+function exhibition(publish) {
+  let roomId, until = 0, since = 0;
+  const view = () => ({ url:'https://opc-2026.vercel.app/', configured:!!publish, roomId:monoNow() < until ? roomId : null, until:toWall(until) });
+  function stop() {
+    if (!until) return;
+    until = 0;
+    if (publish) void publish({ version:2, sharing:false, tsMs:Date.now() });
+  }
+  return {
+    view, stop,
+    start(id) {
+      if (!publish) throw Error('Chưa nối đám mây.');
+      since = monoNow();
+      until = since + 8 * 3600000;
+      roomId = id;
+    },
+    update(id, frame, snapshot, model) {
+      const now = monoNow();
+      if (!until) return;
+      if (now >= until) return stop();
+      if (id !== roomId || frame.tsMs < since || now - frame.tsMs > 800) return;
+      void publish(cloudSnapshot(model,frame,snapshot,now));
     }
-  } else if (result.status === 'scored') result.status = 'waiting';
-  return result;
+  };
 }
 
 function createCloudPublisher(url, token, send = fetch) {
@@ -32,9 +51,10 @@ function createCloudPublisher(url, token, send = fetch) {
   let nextAt = 0, pending = false, failed = false;
   return async (snapshot) => {
     const now = Date.now();
-    if (pending || now < nextAt) return;
-    nextAt = now + 2000;
-    pending = true;
+    const stop = snapshot.sharing === false;
+    if (!stop && (pending || now < nextAt)) return;
+    nextAt = now + 500;
+    if (!stop) pending = true;
     try {
       const response = await send(endpoint, { method: 'POST', redirect: 'error',
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
@@ -46,8 +66,8 @@ function createCloudPublisher(url, token, send = fetch) {
     } catch {
       if (!failed) console.warn('Cloud publishing failed; retrying automatically.');
       failed = true;
-    } finally { pending = false; }
+    } finally { if (!stop) pending = false; }
   };
 }
 
-module.exports = { cloudSnapshot, createCloudPublisher };
+module.exports = { exhibition, cloudSnapshot, createCloudPublisher };

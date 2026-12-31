@@ -1,20 +1,28 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { cloudSnapshot, createCloudPublisher } = require('../bridge/cloud_publisher');
+const { cloudSnapshot, createCloudPublisher, exhibition } = require('../bridge/cloud_publisher');
 
-test('only fresh single-target scores are published', () => {
-  const target = { x_mm: 1, y_mm: 2, speed_cms: 3 };
-  const model = { status: 'scored', tsMs: 1000, score: 0.8, threshold: 0.7, suspected: true, xMm: 1, yMm: 2, speedCms: 3 };
-  // THAY ĐỔI CÓ CHỦ ĐÍCH ở bản 3.0: bản đám mây không công khai vị trí, trừ khi gia đình bật riêng.
-  assert.deepEqual(cloudSnapshot(model, [target], 1200), { tsMs: 1000, status: 'scored', threshold: 0.7, score: 0.8, suspected: true });
-  assert.deepEqual(cloudSnapshot(model, [target], 1200, { position: true }), {
-    tsMs: 1000, status: 'scored', threshold: 0.7, score: 0.8, suspected: true, xMm: 1, yMm: 2, speedCms: 3
-  });
-  assert.equal(cloudSnapshot(model, [target], 5000).status, 'waiting');
-  assert.equal(cloudSnapshot(model, [target, target], 1200).score, undefined);
-  assert.equal(cloudSnapshot(null, [], 1200).status, 'unavailable');
-  assert.deepEqual(cloudSnapshot({ ...model, warnings: [{ tsMs: 1050, score: 0.9 }] }, [], 1200).lastWarning,
-    { tsMs: 1050, score: 0.9 });
+test('public radar works without AI, only during the selected session', () => {
+  const target={x_mm:1000,y_mm:2200,speed_cms:-25}, frame={targets:[target,target],tsMs:Date.now()};
+  const reports=[], show=exhibition(data=>reports.push(data));
+  show.update('one',frame);
+  show.start('one');
+  frame.tsMs=Date.now()+2;
+  show.update('other',frame);
+  assert.equal(reports.length,0);
+  show.update('one',frame,{state:'PRE_ALERT'});
+  assert.equal(reports[0].state,'suspect');
+  assert.equal(reports[0].targets.length,2);
+  assert.equal(reports[0].status,'unavailable');
+  show.stop();
+  show.update('one',frame);
+  assert.equal(reports.length,2);
+  assert.equal(reports[1].sharing,false);
+  const model={status:'scored',tsMs:1000,score:0.5};
+  assert.equal(cloudSnapshot(model,frame,null,1010).score,undefined);
+  frame.targets.pop();
+  assert.equal(cloudSnapshot(model,frame,null,1010).score,0.5);
+  assert.equal(cloudSnapshot(model,frame,null,5000).score,undefined);
 });
 
 test('publishing is opt-in, HTTPS-only and rate limited', async () => {

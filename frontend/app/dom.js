@@ -25,7 +25,7 @@ export function region(node, keyOf, render) {
 }
 
 let toastTimer;
-const hideToast = () => { const box = document.getElementById('toast'); clearTimeout(toastTimer); if (box.matches(':popover-open')) box.hidePopover(); };
+const hideToast = () => { const box = document.getElementById('toast'); clearTimeout(toastTimer); if (box?.matches(':popover-open')) box.hidePopover(); };
 /** Thông báo ngắn. Nằm trên cả hộp thoại đang mở, biến mất khi bấm tiếp việc khác. */
 export function toast(text, tone = '') {
   const box = document.getElementById('toast');

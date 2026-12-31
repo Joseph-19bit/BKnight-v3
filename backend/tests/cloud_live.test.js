@@ -15,39 +15,36 @@ test('Vercel KV environment names work with the Redis integration', async () => 
   assert.equal(authorization, 'Bearer test-token');
 });
 
-test('cloud endpoint authenticates writes, sanitizes data, and expires stale state', async () => {
-  let now = 1700000000000, stored = null, calls = 0;
-  const token = 'a'.repeat(32);
-  const handler = createLiveHandler({ CLOUD_INGEST_TOKEN: token, UPSTASH_REDIS_REST_URL: 'https://example.com',
-    UPSTASH_REDIS_REST_TOKEN: 'storage-test' }, async (_url, options) => {
-    calls++;
-    const [command, key, value, expiry, seconds] = JSON.parse(options.body);
-    assert.equal(key, 'opc:radar:live:v1');
-    if (command === 'SET') {
-      assert.equal(expiry, 'EX');
-      assert.equal(seconds, '120');
-      stored = value;
-    }
-    return { ok: true, json: async () => ({ result: command === 'SET' ? 'OK' : stored }) };
-  }, () => now);
-  async function invoke(method, body, authorization) {
-    let status, data;
-    const res = { setHeader() {}, status(n) { status = n; return this; }, json(value) { data = value; } };
-    await handler({ method, body, headers: { 'content-type': 'application/json', authorization } }, res);
-    return { status, data };
+test('public feed rejects unauthorized writes, strips private fields and expires', async () => {
+  let now=1700000000000, stored;
+  const key='a'.repeat(32);
+  const handler=createLiveHandler({EXHIBITION_TOKEN:key, KV_REST_API_URL:'https://example.com',KV_REST_API_TOKEN:'test'},
+    async (_,opts)=>{
+      const cmd=JSON.parse(opts.body);
+      if(cmd[0]==='EVAL'){
+        assert.equal(cmd[3],'opc:radar:live:v2:local');
+        assert.match(cmd[1],/'EX',10/);
+        if(!stored || JSON.parse(stored).tsMs < Number(cmd[4])) stored=cmd[5];
+      }
+      return {ok:true,json:async()=>({result:stored})};
+    },()=>now);
+  async function call(body, token=key){
+    let status,data;
+    await handler({method:body?'POST':'GET',body,headers:{authorization:'Bearer '+token,'content-type':'application/json'}},
+      {setHeader(k,v){if(k==='Cache-Control')assert.equal(v,'no-store')},status(n){status=n;return this},json(d){data=d}});
+    return {status,...data};
   }
-  const frame = { tsMs: now, status: 'scored', score: 0.9, suspected: true, xMm: 100, yMm: 200,
-    lastWarning: { tsMs: now - 1000, score: 0.95, secret: 'omit' }, secret: 'omit' };
-  assert.equal((await invoke('POST', frame, 'Bearer wrong')).status, 401);
-  assert.equal((await invoke('POST', { ...frame, score: 2 }, 'Bearer ' + token)).status, 400);
-  assert.equal((await invoke('POST', { ...frame, lastWarning: { tsMs: now, score: 2 } }, 'Bearer ' + token)).status, 400);
-  assert.equal(calls, 0);
-  assert.equal((await invoke('POST', frame, 'Bearer ' + token)).status, 200);
-  const fresh = await invoke('GET');
-  assert.equal(fresh.data.stale, false);
-  assert.equal(fresh.data.live.secret, undefined);
-  assert.deepEqual(fresh.data.live.lastWarning, { tsMs: now - 1000, score: 0.95 });
-  assert.equal(fresh.data.live.receivedAt, now);
-  now += 10001;
-  assert.equal((await invoke('GET')).data.stale, true);
+  const point={x:1,y:2,speed:0}, frame={version:2,sharing:true,tsMs:now,state:'monitoring',status:'unavailable',targets:[{...point,name:'private'}],secret:'private'};
+  assert.equal((await call(frame,'wrong')).status,401);
+  assert.equal((await call({...frame,targets:Array(4).fill(point)})).status,400);
+  assert.equal((await call({...frame,targets:[{...point,x:Infinity}]})).status,400);
+  assert.equal((await call(frame)).status,200);
+  assert.deepEqual((await call()).live.targets,[point]);
+  assert.ok(!stored.includes('private'));
+  now+=3000;
+  assert.equal((await call()).live,null);
+  await call({version:2,sharing:false,tsMs:now});
+  await call(frame);
+  assert.equal((await call()).live,null);
+  assert.equal((await call()).stale,false);
 });

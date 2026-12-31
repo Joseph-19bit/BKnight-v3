@@ -1,28 +1,19 @@
-const test = require('node:test');
-const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
-const vm = require('node:vm');
-
-test('dashboard distinguishes live suspicion, history and stale data', () => {
-  const nodes = new Map();
-  const document = { getElementById(id) {
-    if (!nodes.has(id)) nodes.set(id, { classList: { toggle() {} }, setAttribute(k, v) { this[k] = v; } });
-    return nodes.get(id);
-  } };
-  const context = vm.createContext({ document, Date, AbortSignal, fetch: () => new Promise(() => {}), setTimeout() {} });
-  vm.runInContext(fs.readFileSync(path.join(__dirname, '../../public/dashboard.js'), 'utf8'), context);
-  vm.runInContext(`render({status:'scored',score:0.95,suspected:true,xMm:100,yMm:200,
-    lastWarning:{tsMs:123,score:0.95}}, false)`, context);
-  assert.match(nodes.get('assessment').textContent, /nghi ngờ/);
-  assert.equal(nodes.get('target').visibility, 'visible');
-  assert.equal(nodes.get('last-warning').hidden, false);
-  vm.runInContext(`render({status:'scored',score:0,suspected:false,lastWarning:{tsMs:123,score:0.95}}, false)`, context);
-  assert.equal(nodes.get('score').textContent, '0.000');
-  assert.doesNotMatch(nodes.get('assessment').textContent, /Cảnh báo thử nghiệm/);
-  assert.equal(nodes.get('last-warning').hidden, false);
-  vm.runInContext(`render({status:'scored',score:0.95,suspected:true,xMm:100,yMm:200}, true)`, context);
-  assert.equal(nodes.get('score').textContent, '—');
-  assert.equal(nodes.get('target').visibility, 'hidden');
-  assert.equal(nodes.get('last-warning').hidden, true);
+const test=require('node:test'), assert=require('node:assert/strict'), fs=require('node:fs'), path=require('node:path'), vm=require('node:vm');
+test('public page clears coordinates on expiry or stop and works without AI',()=>{
+  const nodes={}, el=id=>nodes[id]??={dataset:{}};
+  let people;
+  const ctx=vm.createContext({el,map:{setPeople:p=>people=p,node:{classList:{toggle(){}}}},
+    fill(){},h(){},clearTimeout(){},setTimeout(){}});
+  const src=fs.readFileSync(path.join(__dirname,'../../public/dashboard.js'),'utf8');
+  vm.runInContext(src.slice(src.indexOf('const format'),src.indexOf('async function refresh')),ctx);
+  const live={sharing:true,targets:[{x:1,y:2,speed:0}],state:'alert',status:'unavailable',tsMs:100};
+  ctx.render({live,ageMs:100},0);
+  assert.equal(people.length,1);
+  assert.match(el('assessment').textContent,/nghi té/);
+  ctx.render({live,ageMs:2900},200);
+  assert.equal(people.length,0);
+  ctx.render({live,ageMs:100},0);
+  ctx.render({live:null},0);
+  assert.equal(people.length,0);
+  assert.equal(el('count').textContent,'—');
 });

@@ -1,6 +1,6 @@
 const crypto = require('node:crypto');
 
-const KEY = 'opc:radar:live:v1';
+
 const STATUSES = new Set(['scored', 'waiting', 'unavailable', 'error']);
 const bounded = (n, min, max) => typeof n === 'number' && Number.isFinite(n) && n >= min && n <= max;
 
@@ -10,41 +10,35 @@ function authorized(header, token) {
   return crypto.timingSafeEqual(digest(header), digest('Bearer ' + token));
 }
 
+// Keep a short tombstone so delayed frames cannot reopen a stopped session.
+const save = `local previous = redis.call('GET',KEYS[1])
+if previous and cjson.decode(previous).tsMs >= tonumber(ARGV[1]) then return 0 end
+redis.call('SET',KEYS[1],ARGV[2],'EX',10)
+return 1`;
+
 function sanitize(body, now) {
-  if (!body || typeof body !== 'object' || Array.isArray(body) || !STATUSES.has(body.status) ||
-      !Number.isSafeInteger(body.tsMs) || Math.abs(now - body.tsMs) > 300000) return null;
-  const live = { tsMs: body.tsMs, receivedAt: now, status: body.status };
-  if (body.score != null) {
-    if (!bounded(body.score, 0, 1)) return null;
-    if (body.status === 'scored') live.score = body.score;
+  if (!body || body.version !== 2 || !Number.isSafeInteger(body.tsMs) ||
+      body.tsMs > now + 1000 || now - body.tsMs >= 5000) return null;
+  const live = { version: 2, tsMs: body.tsMs, receivedAt: now, sharing: body.sharing };
+  if (body.sharing === false) return live;
+  if (body.sharing !== true || !Array.isArray(body.targets) || body.targets.length > 3 ||
+      !['monitoring','suspect','alert','unknown'].includes(body.state) || !STATUSES.has(body.status)) return null;
+  live.targets = [];
+  for (const p of body.targets) {
+    if (!p || !bounded(p.x,-10,10) || !bounded(p.y,-10,10) || !bounded(p.speed,-20,20)) return null;
+    live.targets.push({ x:p.x, y:p.y, speed:p.speed });
   }
-  if (body.threshold != null) {
-    if (!bounded(body.threshold, 0, 1)) return null;
-    live.threshold = body.threshold;
-  }
-  if (body.suspected != null) {
-    if (typeof body.suspected !== 'boolean') return null;
-    if (body.status === 'scored') live.suspected = body.suspected;
-  }
-  if (body.status === 'scored' && (live.score == null || live.suspected == null)) return null;
-  if (body.xMm != null || body.yMm != null) {
-    if (!bounded(body.xMm, -16000, 16000) || !bounded(body.yMm, -16000, 16000)) return null;
-    live.xMm = body.xMm;
-    live.yMm = body.yMm;
-  }
-  if (body.speedCms != null) {
-    if (!bounded(body.speedCms, -1000, 1000)) return null;
-    live.speedCms = body.speedCms;
-  }
-  if (body.lastWarning != null) {
-    const { tsMs, score } = body.lastWarning;
-    if (!Number.isSafeInteger(tsMs) || tsMs <= 0 || tsMs > now + 30000 || !bounded(score, 0, 1)) return null;
-    live.lastWarning = { tsMs, score };
+  live.state = body.state;
+  live.status = body.status;
+  if (live.status === 'scored') {
+    if (live.targets.length !== 1 || !bounded(body.score,0,1)) return null;
+    live.score = body.score;
   }
   return live;
 }
 
 function createLiveHandler(env = process.env, request = fetch, clock = Date.now) {
+  const KEY = 'opc:radar:live:v2:' + (env.VERCEL_ENV || 'local');
   async function redis(command) {
     const url = env.UPSTASH_REDIS_REST_URL || env.KV_REST_API_URL;
     const token = env.UPSTASH_REDIS_REST_TOKEN || env.KV_REST_API_TOKEN;
@@ -70,7 +64,7 @@ function createLiveHandler(env = process.env, request = fetch, clock = Date.now)
       return send(405, { ok: false });
     }
     if (req.method === 'POST') {
-      if (!authorized(req.headers.authorization, env.CLOUD_INGEST_TOKEN)) return send(401, { ok: false });
+      if (!authorized(req.headers.authorization, env.EXHIBITION_TOKEN)) return send(401, { ok: false });
       if (!/^application\/json(?:;|$)/i.test(req.headers['content-type'] || '') ||
           Number(req.headers['content-length'] || 0) > 2048) return send(400, { ok: false });
       let body;
@@ -85,17 +79,19 @@ function createLiveHandler(env = process.env, request = fetch, clock = Date.now)
       const live = sanitize(body, clock());
       if (!live) return send(400, { ok: false });
       try {
-        await redis(['SET', KEY, JSON.stringify(live), 'EX', '120']);
+        await redis(['EVAL', save, '1', KEY, String(live.tsMs), JSON.stringify(live)]);
         return send(200, { ok: true });
       } catch { return send(503, { ok: false, error: 'Storage unavailable' }); }
     }
     try {
       const stored = await redis(['GET', KEY]);
-      const live = stored ? JSON.parse(stored) : null;
-      const stale = !live || !Number.isFinite(live.receivedAt) || clock() - live.receivedAt > 10000;
-      res.setHeader('Cache-Control', 'public, s-maxage=2, stale-while-revalidate=3');
-      return send(200, { ok: true, live, stale });
-    } catch { return send(503, { ok: false, error: 'Storage unavailable' }); }
+      const now = clock(), saved = stored && JSON.parse(stored);
+      const clean = sanitize(saved, now);
+      const age = clean ? Math.max(0, now - clean.tsMs, now - saved.receivedAt) : Infinity;
+      const visible = clean?.sharing && age < 3000;
+      return send(200, { ok:true, live:visible ? { ...clean, receivedAt:saved.receivedAt } : null,
+        stale:!!saved?.sharing && !visible, ageMs:visible ? age : null });
+    } catch { return send(503, { ok:false, error:'Storage unavailable' }); }
   };
 }
 

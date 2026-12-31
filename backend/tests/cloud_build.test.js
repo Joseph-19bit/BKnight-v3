@@ -1,6 +1,8 @@
 const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), os = require('node:os'), path = require('node:path');
 test('thư mục public/ khớp với mã nguồn giao diện hiện tại', t => {
-  const { build } = require('../../scripts/build-cloud-portal'), out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'pub-')), 'p'); t.after(() => fs.rmSync(path.dirname(out), { recursive: true, force: true })); build(out);
+  const { build } = require('../../scripts/build-cloud-portal');
+  assert.throws(() => build(path.resolve(__dirname, '../..')), /không hợp lệ/);
+  const out = build(path.resolve(__dirname, '../../.local/web-check'));
   const list = dir => fs.readdirSync(dir, { recursive: true, withFileTypes: true }).filter(e => e.isFile()).map(e => path.relative(dir, path.join(e.parentPath, e.name))).sort(), real = path.join(__dirname, '../../public');
   // Giải nén đè lên bản 2.1 thì public/ còn vài tệp cũ vô hại, nên chỉ xét những tệp phải có.
   for (const f of list(out)) assert.ok(fs.existsSync(path.join(real, f)) && fs.readFileSync(path.join(real, f)).equals(fs.readFileSync(path.join(out, f))), f + ' đã cũ, chạy lại: node scripts/build-cloud-portal.js');

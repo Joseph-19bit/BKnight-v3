@@ -13,7 +13,18 @@ module.exports = ({ repo, pipeline, getPool, hardwareMode, setupWalk, changed, r
   const tokenOf = body => body.token || pool().registry.get(body.device_id)?.token || pool().registry.localToken() || (() => { throw new AppError(400, 'Máy này chưa có khóa của ESP32. Hãy nạp ESP32 bằng NAP-ESP32.bat trên máy này, hoặc nhập khóa vào ô Khóa thiết bị.'); })();
   let scanning = null;
   return [
-    { method: 'GET', path: '/api/devices', role: 'ADMIN', about: 'Radar đã khai báo (không kèm khóa)', handler: () => ({ devices: getPool()?.view() || [], hardwareMode, hasLocalToken: Boolean(getPool()?.registry.localToken()) }) },
+    { method: 'POST', path: '/api/exhibition', role: 'ADMIN', about: 'Trình chiếu radar tại máy nhà',
+      body: { enabled: [v.bool(), 'Chia sẻ'], room_id: [optional(v.id()), 'Phòng'] },
+      handler: ({ body }) => {
+        const p = pool(), show = p.exhibition;
+        if (!show?.view().configured) throw new AppError(400, 'Chưa liên kết website.');
+        if (body.enabled) {
+          if (!p.registry.list().some(d => d.roomId === body.room_id)) throw new AppError(400, 'Chọn phòng có radar.');
+          show.start(body.room_id);
+        } else show.stop();
+        return show.view();
+      } },
+    { method: 'GET', path: '/api/devices', role: 'ADMIN', about: 'Radar đã khai báo (không kèm khóa)', handler: () => ({ exhibition: getPool()?.exhibition?.view(), devices: getPool()?.view() || [], hardwareMode, hasLocalToken: Boolean(getPool()?.registry.localToken()) }) },
     { method: 'POST', path: '/api/devices/scan', role: 'ADMIN', about: 'Tìm ESP32 trong mạng nhà', handler: async () => { pool(); const r = await (scanning ||= scan().finally(() => { scanning = null; })), known = pool().registry.list(); return { networks: r.networks, found: r.found.map(h => ({ host: h, known: known.find(d => d.host === h)?.name || null })) }; } },
     { method: 'POST', path: '/api/devices/test', role: 'ADMIN', about: 'Thử kết nối trước khi lưu', body: link, handler: async ({ body }) => { pool(); const token = tokenOf(body); try { return { info: await probe({ host: body.host, port: body.port || 3443, token }, { timeoutMs: 4000 }) }; } catch (err) { throw new AppError(502, err.message); } } },
     { method: 'POST', path: '/api/devices', role: 'ADMIN', about: 'Gắn radar vào phòng', body: { ...link, name: [v.text(40), 'Tên radar'], room_id: [v.id(), 'Phòng'] }, handler: async ({ body, me }) => {

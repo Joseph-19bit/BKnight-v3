@@ -1,44 +1,90 @@
-/** Trang công khai của bản đám mây. Mặc định máy ở nhà chỉ gửi lên là hệ thống có đang chạy không, không gửi vị trí. */
-const byId = id => document.getElementById(id);
-const labels = { scored: 'Mô hình thử nghiệm chưa thấy dấu hiệu nghi ngờ.', waiting: 'Mô hình thử nghiệm đang chờ đủ dữ liệu chuyển động.', unavailable: 'Mô hình thử nghiệm đang tắt. Phần báo tin chính không dùng mô hình này.', error: 'Mô hình thử nghiệm gặp lỗi. Phần báo tin chính không dùng mô hình này.' };
+import { RoomMap } from './frontend/components/room_map.js';
+import { h, fill } from './frontend/app/dom.js';
 
-function render(live, stale, failed = false) {
-  const online = !failed && !stale && Boolean(live);
-  byId('connection').textContent = failed ? 'Không tải được dữ liệu' : online ? 'Radar đang hoạt động' : 'Radar đang không kết nối';
-  byId('connection').classList.toggle('online', online);
-  const scored = online && live.status === 'scored' && Number.isFinite(live.score) && live.score >= 0 && live.score <= 1;
-  byId('score').textContent = scored ? live.score.toFixed(3) : '—';
-  byId('meter').hidden = !scored;
-  byId('meter').value = scored ? live.score : 0;
-  const warning = scored && live.suspected === true;
-  byId('assessment').classList.toggle('warning', warning);
-  byId('assessment').textContent = warning ? 'Mô hình thử nghiệm đang nghi ngờ té ngã.' : online ? (labels[live.status] || 'Đang chờ dữ liệu.') : 'Chưa có dữ liệu mới.';
-  byId('updated').textContent = live && Number.isFinite(live.receivedAt)
-    ? 'Nhận lần cuối: ' + new Date(live.receivedAt).toLocaleString('vi-VN') : 'Chưa nhận dữ liệu.';
-  const previous = live?.lastWarning;
-  const hasWarning = previous && Number.isFinite(previous.tsMs) && previous.tsMs > 0 &&
-    Number.isFinite(previous.score) && previous.score >= 0 && previous.score <= 1;
-  byId('last-warning').hidden = !hasWarning;
-  byId('last-warning-detail').textContent = hasWarning
-    ? new Date(previous.tsMs).toLocaleString('vi-VN') + ', điểm ' + previous.score.toFixed(3) : '';
-  const point = online && Number.isFinite(live.xMm) && Number.isFinite(live.yMm) &&
-    Math.abs(live.xMm) <= 6000 && live.yMm >= 0 && live.yMm <= 6000;
-  byId('target').setAttribute('visibility', point ? 'visible' : 'hidden');
-  byId('position').hidden = !point;
-  if (point) {
-    byId('spot').setAttribute('cx', 300 + live.xMm / 20); byId('spot').setAttribute('cy', live.yMm / 10);
-    byId('position').textContent = `Có người cách radar khoảng ${(live.yMm / 1000).toFixed(1).replace('.', ',')} mét.`;
-  } else byId('position').textContent = '';
+const el = id => document.getElementById(id);
+const map = new RoomMap({label:'Vị trí tương đối với radar'});
+el('map').append(map.node);
+map.setPlan({room:{width_m:12,height_m:6}, sensors:[{x_m:6,y_m:0,angle_deg:90}]});
+const format = value => value.toLocaleString('vi-VN',{maximumFractionDigits:2});
+let trail = [], expiry, next, current, failures = 0;
+
+function clear(message, title) {
+  clearTimeout(expiry);
+  trail = [];
+  map.setPeople([]);
+  el('connection').className = '';
+  el('connection').textContent = message;
+  el('assessment').textContent = title;
+  el('notice').dataset.state = '';
+  el('score').textContent = el('count').textContent = '—';
+  fill(el('targets'));
+}
+
+function render(data, elapsed) {
+  const live = data.live;
+  const stale = () => clear('Dữ liệu cũ','Mất tín hiệu cập nhật');
+  if (data.stale) return stale();
+  if (!live?.sharing) return clear('Chưa chia sẻ','Đang chờ phiên trình diễn');
+  const left = 3000 - data.ageMs - elapsed;
+  if (!(left > 0)) return stale();
+  clearTimeout(expiry);
+  expiry = setTimeout(stale,left);
+  const points = live.targets;
+  el('connection').className = 'on';
+  el('connection').textContent = 'Trực tuyến';
+  el('updated').textContent = new Date(live.tsMs).toLocaleTimeString('vi-VN');
+  el('notice').dataset.state = live.state;
+  el('assessment').textContent = ({
+    suspect:'Đang phân tích dấu hiệu bất thường', alert:'Cảnh báo nghi té ngã',
+    monitoring:!points.length ? 'Chưa có mục tiêu' : points.some(p => p.speed !== 0) ? 'Phát hiện chuyển động' : 'Đang theo dõi'
+  })[live.state] || 'Chưa đủ dữ liệu đánh giá';
+  el('score').textContent = live.status === 'scored' ? format(live.score) :
+    ({unavailable:'Chưa bật',error:'Gặp lỗi',waiting:'Đang chờ'})[live.status] || '—';
+  el('count').textContent = points.length;
+  fill(el('targets'), points.map(p => h('div',{class:'target'},
+    h('span',{},format(Math.hypot(p.x,p.y))+' m'),h('span',{},format(p.speed)+' m/s'))));
+  const people = points.filter(p => p.y >= 0 && p.y <= 6 && Math.abs(p.x) <= 6)
+    .map((p,i) => ({id:i,x:p.x+6,y:p.y,state:'NORMAL'}));
+  const single = points.length === 1 && people.length === 1;
+  const prev = trail.at(-1), p = people[0];
+  if (!single || !prev || live.tsMs - prev.at > 1800 || Math.hypot(prev.x-p.x,prev.y-p.y)>1.5) trail = [];
+  map.node.classList.toggle('smooth', !!trail.length);
+  if (single) {
+    if (prev?.at !== live.tsMs) trail.push({...p, at:live.tsMs});
+    trail = trail.filter(t => live.tsMs-t.at < 3000);
+    p.trail = trail.map(t => [t.x,t.y]);
+  }
+  map.setPeople(people);
 }
 
 async function refresh() {
+  clearTimeout(next);
+  current?.abort();
+  if (document.hidden) return clear('Tạm dừng','Chờ cập nhật');
+  const req = current = new AbortController(), start = performance.now();
+  const timer = setTimeout(() => req.abort(), 3000);
   try {
-    const response = await fetch('/api/live', { cache: 'no-store', signal: AbortSignal.timeout(4000) });
-    if (!response.ok) throw new Error('Live data unavailable');
-    const data = await response.json();
-    if (!data.ok) throw new Error('Invalid response');
-    render(data.live, data.stale);
-  } catch { render(null, true, true); }
-  finally { setTimeout(refresh, 5000); }
+    const res = await fetch('/api/live',{cache:'no-store',signal:req.signal});
+    if (!res.ok) throw Error();
+    const data = await res.json();
+    if (current !== req) return;
+    render(data,performance.now()-start);
+    failures = 0;
+  } catch {
+    if (current !== req) return;
+    failures++;
+    clear(navigator.onLine ? 'Không kết nối được dịch vụ' : 'Mất Internet','Chưa nhận được dữ liệu');
+  } finally {
+    clearTimeout(timer);
+    if (current === req && !document.hidden)
+      next = setTimeout(refresh, failures ? Math.min(10000,1000 * 2 ** failures) : Math.max(100,1000-performance.now()+start));
+  }
 }
+document.addEventListener('visibilitychange',refresh);
+window.addEventListener('online',refresh);
+window.addEventListener('offline',() => { current?.abort(); clear('Mất Internet','Chưa nhận được dữ liệu'); });
+const full = el('full');
+full.hidden = !document.fullscreenEnabled;
+full.onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => { full.hidden = true; });
+document.addEventListener('fullscreenchange',() => { full.textContent = document.fullscreenElement ? 'Thu nhỏ' : 'Toàn màn hình'; });
 refresh();

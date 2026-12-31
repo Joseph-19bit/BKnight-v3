@@ -62,9 +62,35 @@ function recordPart() {
 
 export default function devices(root, { go, param }) {
   const list = h('div', {}), test = h('div', {}), logs = h('div', {}), model = h('section', { class: 'part' }); let known = [];
-  const load = async () => { known = (await apiClient.get('/api/devices')).devices; drawList(store.state); };
+  const sharing = h('section', { class: 'part', hidden:true });
+
+  let lastShow;
+  const load = async () => {
+    const data = await apiClient.get('/api/devices');
+    known = data.devices;
+    drawList(store.state);
+    if (apiClient.kind !== 'local' || !data.exhibition) return;
+    const { configured, roomId, until, url } = data.exhibition;
+    const key = JSON.stringify([configured, roomId, known.map(d => [d.room_id,d.name])]);
+    if (key === lastShow) return;
+    lastShow = key;
+    sharing.hidden = false;
+    async function change(id) {
+      if (id && !await ask({ title:'Bật trình diễn công khai?', text:'Trong 8 giờ, mọi người có đường dẫn đều xem được vị trí, tốc độ và cảnh báo. Chỉ bật khi người tham gia đã đồng ý.', yes:'Bật chia sẻ' })) return;
+      await apiClient.post('/api/exhibition', id ? {enabled:true, room_id:id} : {enabled:false});
+      await load();
+    }
+    fill(sharing, h('h2', {}, 'Trình diễn công khai'),
+      !configured ? h('p', {}, 'Chưa nối Vercel. Xem docs/DAM-MAY.md để thiết lập.') :
+      roomId ? [h('p', {}, 'Đã bật cho ' + (known.find(d => d.room_id === roomId)?.name || 'radar') + ' đến ' + new Date(until).toLocaleTimeString('vi-VN')),
+        button('Dừng chia sẻ', () => change(null), 'danger')] :
+      known.filter(d => d.room_id).map(d => button('Chia sẻ ' + d.name, () => change(d.room_id), 'main')),
+      h('details', {}, h('summary', {}, 'Liên kết và mã QR'), h('a', { href:url,target:'_blank',rel:'noopener' }, url),
+        button('Sao chép liên kết', async () => { await navigator.clipboard.writeText(url); toast('Đã sao chép'); }),
+        h('img',{src:'/ui-ux/assets/exhibition.svg',width:200,height:200,alt:'Mã QR mở BKnight'})));
+  };
   const add = opts => { const box = openDialog(opts?.device ? 'Sửa ' + opts.device.name : 'Gắn radar', deviceForm(() => { box.close(); void load(); }, opts)); };
-  fill(root, head('Thiết bị'), list, part('Tự kiểm tra', h('p', {}, 'Kiểm tra Node.js, dữ liệu, radar, Zalo và ổ đĩa. Mục nào chưa đạt sẽ có cách sửa.'), button('Kiểm tra ngay', async () => { fill(test, h('p', { class: 'loading' }, 'Đang kiểm tra…')); try { fill(test, selfTestView((await apiClient.get('/api/self-test')).checks)); } catch (err) { fill(test); throw err; } }, 'main'), test),
+  fill(root, head('Thiết bị'), sharing, list, part('Tự kiểm tra', h('p', {}, 'Kiểm tra Node.js, dữ liệu, radar, Zalo và ổ đĩa. Mục nào chưa đạt sẽ có cách sửa.'), button('Kiểm tra ngay', async () => { fill(test, h('p', { class: 'loading' }, 'Đang kiểm tra…')); try { fill(test, selfTestView((await apiClient.get('/api/self-test')).checks)); } catch (err) { fill(test); throw err; } }, 'main'), test),
     model, store.state.recordingEnabled && apiClient.kind === 'local' ? recordPart() : null,
     h('details', { class: 'part', ontoggle: async e => { if (!e.target.open) return; try { const r = await apiClient.get('/api/logs?limit=100'); fill(logs, r.logs.length ? h('ul', { class: 'lines log' }, r.logs.reverse().map(l => h('li', {}, h('span', {}, clock(l.created_at)), h('span', {}, l.summary)))) : 'Chưa có gì.'); } catch (err) { fill(logs, err.message); } } }, h('summary', {}, 'Nhật ký hệ thống'), logs));
 
