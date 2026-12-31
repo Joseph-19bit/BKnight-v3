@@ -39,6 +39,8 @@ function sanitize(body, now) {
 
 function createLiveHandler(env = process.env, request = fetch, clock = Date.now) {
   const KEY = 'opc:radar:live:v2:' + (env.VERCEL_ENV || 'local');
+  // shortcut: per-instance burst limit, use the Vercel firewall for distributed traffic.
+  let second = -1, reads = 0;
   async function redis(command) {
     const url = env.UPSTASH_REDIS_REST_URL || env.KV_REST_API_URL;
     const token = env.UPSTASH_REDIS_REST_TOKEN || env.KV_REST_API_TOKEN;
@@ -82,6 +84,12 @@ function createLiveHandler(env = process.env, request = fetch, clock = Date.now)
         await redis(['EVAL', save, '1', KEY, String(live.tsMs), JSON.stringify(live)]);
         return send(200, { ok: true });
       } catch { return send(503, { ok: false, error: 'Storage unavailable' }); }
+    }
+    const bucket = Math.floor(clock()/1000);
+    if (bucket !== second) { second = bucket; reads = 0; }
+    if (++reads > 250) {
+      res.setHeader('Retry-After','2');
+      return send(429,{ok:false});
     }
     try {
       const stored = await redis(['GET', KEY]);

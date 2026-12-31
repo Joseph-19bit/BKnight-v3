@@ -47,4 +47,8 @@ test('public feed rejects unauthorized writes, strips private fields and expires
   await call(frame);
   assert.equal((await call()).live,null);
   assert.equal((await call()).stale,false);
+  for(let i=0;i<250;i++) await call();
+  assert.equal((await call()).status,429);
+  now+=1000;
+  assert.equal((await call()).status,200);
 });

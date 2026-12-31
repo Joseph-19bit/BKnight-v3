@@ -70,8 +70,8 @@ export default function devices(root, { go, param }) {
     known = data.devices;
     drawList(store.state);
     if (apiClient.kind !== 'local' || !data.exhibition) return;
-    const { configured, roomId, until, url } = data.exhibition;
-    const key = JSON.stringify([configured, roomId, known.map(d => [d.room_id,d.name])]);
+    const { configured, roomId, until, url, status } = data.exhibition;
+    const key = JSON.stringify([configured, roomId, roomId && status, known.map(d => [d.room_id,d.name])]);
     if (key === lastShow) return;
     lastShow = key;
     sharing.hidden = false;
@@ -83,7 +83,7 @@ export default function devices(root, { go, param }) {
     fill(sharing, h('h2', {}, 'Trình diễn công khai'),
       !configured ? h('p', {}, 'Chưa nối Vercel. Xem docs/DAM-MAY.md để thiết lập.') :
       roomId ? [h('p', {}, 'Đã bật cho ' + (known.find(d => d.room_id === roomId)?.name || 'radar') + ' đến ' + new Date(until).toLocaleTimeString('vi-VN')),
-        button('Dừng chia sẻ', () => change(null), 'danger')] :
+        h('p', {role:'status'}, status), button('Dừng chia sẻ', () => change(null), 'danger')] :
       known.filter(d => d.room_id).map(d => button('Chia sẻ ' + d.name, () => change(d.room_id), 'main')),
       h('details', {}, h('summary', {}, 'Liên kết và mã QR'), h('a', { href:url,target:'_blank',rel:'noopener' }, url),
         button('Sao chép liên kết', async () => { await navigator.clipboard.writeText(url); toast('Đã sao chép'); }),

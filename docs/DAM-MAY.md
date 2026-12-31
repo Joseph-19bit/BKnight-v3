@@ -17,9 +17,9 @@ Xem và quản lý từ ngoài nhà qua Vercel. Máy tính ở nhà vẫn là n�
 
 ## Riêng tư
 
-- Trang công khai chỉ cho biết radar có đang chạy không. Vị trí **không** được gửi lên. Muốn hiện (ví dụ ở gian hàng, khi người tham gia đồng ý), thêm `"publishPosition": true` vào `.local/cloud-link.json`.
+- Trang công khai chỉ hiển thị mục tiêu khi quản trị viên bật chia sẻ tại máy radar. Xem [hướng dẫn trình diễn](TRINH-DIEN-CONG-KHAI.md). Khóa EXHIBITION_TOKEN tách biệt với CLOUD_INGEST_TOKEN của portal.
 - Không đi qua đám mây: tài khoản, mã PIN, token, khóa radar, xuất và xóa dữ liệu. Những việc này phải làm ở nhà.
-- Trạng thái lưu tối đa 120 giây.
+- Trạng thái trình diễn hết hạn trong Redis sau 10 giây. Trang công khai ẩn tọa độ khi dữ liệu cũ từ 3 giây.
 
 ## Sau khi sửa giao diện
 

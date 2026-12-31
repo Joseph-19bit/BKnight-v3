@@ -60,8 +60,10 @@ function render(data, elapsed) {
 async function refresh() {
   clearTimeout(next);
   current?.abort();
+  current = null;
   if (document.hidden) return clear('Tạm dừng','Chờ cập nhật');
   const req = current = new AbortController(), start = performance.now();
+  let period = 1000;
   const timer = setTimeout(() => req.abort(), 3000);
   try {
     const res = await fetch('/api/live',{cache:'no-store',signal:req.signal});
@@ -69,6 +71,7 @@ async function refresh() {
     const data = await res.json();
     if (current !== req) return;
     render(data,performance.now()-start);
+    if (!data.live && !data.stale) period = 5000;
     failures = 0;
   } catch {
     if (current !== req) return;
@@ -77,7 +80,7 @@ async function refresh() {
   } finally {
     clearTimeout(timer);
     if (current === req && !document.hidden)
-      next = setTimeout(refresh, failures ? Math.min(10000,1000 * 2 ** failures) : Math.max(100,1000-performance.now()+start));
+      next = setTimeout(refresh, failures ? Math.min(10000,1000 * 2 ** failures) : Math.max(100,period-performance.now()+start));
   }
 }
 document.addEventListener('visibilitychange',refresh);

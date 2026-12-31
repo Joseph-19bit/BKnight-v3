@@ -17,8 +17,10 @@ function cloudSnapshot(model, frame, snapshot, now = monoNow()) {
 }
 
 function exhibition(publish) {
-  let roomId, until = 0, since = 0;
-  const view = () => ({ url:'https://opc-2026.vercel.app/', configured:!!publish, roomId:monoNow() < until ? roomId : null, until:toWall(until) });
+  let roomId, until = 0, since = 0, lastFrame = 0, lastAck = 0, failure = '';
+  const status = () => !lastFrame || monoNow()-lastFrame > 3000 ? 'Chưa nhận được khung radar mới.' :
+    failure || (lastAck && monoNow()-lastAck < 3000 ? 'Vercel đã nhận dữ liệu.' : 'Đang chờ Vercel phản hồi…');
+  const view = () => ({ url:'https://opc-2026.vercel.app/', configured:!!publish, status:status(), roomId:monoNow() < until ? roomId : null, until:toWall(until) });
   function stop() {
     if (!until) return;
     until = 0;
@@ -29,6 +31,8 @@ function exhibition(publish) {
     start(id) {
       if (!publish) throw Error('Chưa nối đám mây.');
       since = monoNow();
+      lastFrame = lastAck = 0;
+      failure = '';
       until = since + 8 * 3600000;
       roomId = id;
     },
@@ -37,7 +41,14 @@ function exhibition(publish) {
       if (!until) return;
       if (now >= until) return stop();
       if (id !== roomId || frame.tsMs < since || now - frame.tsMs > 800) return;
-      void publish(cloudSnapshot(model,frame,snapshot,now));
+      lastFrame = now;
+      const session = since;
+      Promise.resolve(publish(cloudSnapshot(model,frame,snapshot,now))).then(code => {
+        if (!code || session !== since || !until) return;
+        if (code === 200) { lastAck = monoNow(); failure = ''; }
+        else failure = code === 401 ? 'Vercel từ chối khóa EXHIBITION_TOKEN.' :
+          code === 400 ? 'Kiểm tra đồng hồ máy tính và dữ liệu radar.' : 'Không gửi được dữ liệu. Đang thử lại…';
+      });
     }
   };
 }
@@ -55,17 +66,21 @@ function createCloudPublisher(url, token, send = fetch) {
     if (!stop && (pending || now < nextAt)) return;
     nextAt = now + 500;
     if (!stop) pending = true;
+    let status = 503;
     try {
       const response = await send(endpoint, { method: 'POST', redirect: 'error',
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
         body: JSON.stringify(snapshot), signal: AbortSignal.timeout(5000) });
+      status = response.status || 200;
       if (!response.ok) throw new Error('HTTP ' + response.status);
       await response.body?.cancel();
       if (failed) console.log('Cloud connection restored.');
       failed = false;
+      return 200;
     } catch {
       if (!failed) console.warn('Cloud publishing failed; retrying automatically.');
       failed = true;
+      return status;
     } finally { if (!stop) pending = false; }
   };
 }
