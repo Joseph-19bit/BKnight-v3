@@ -94,8 +94,10 @@ function createLiveHandler(env = process.env, request = fetch, clock = Date.now)
     try {
       const stored = await redis(['GET', KEY]);
       const now = clock(), saved = stored && JSON.parse(stored);
-      const clean = sanitize(saved, now);
-      const age = clean ? Math.max(0, now - clean.tsMs, now - saved.receivedAt) : Infinity;
+      // Kiểm tra giờ của máy gửi lúc nhận. Đếm tuổi dữ liệu bằng đồng hồ máy chủ.
+      const clean = Number.isSafeInteger(saved?.receivedAt) && saved.receivedAt <= now
+        ? sanitize(saved, saved.receivedAt) : null;
+      const age = clean ? now - saved.receivedAt : Infinity;
       const visible = clean?.sharing && age < 3000;
       return send(200, { ok:true, live:visible ? { ...clean, receivedAt:saved.receivedAt } : null,
         stale:!!saved?.sharing && !visible, ageMs:visible ? age : null });

@@ -41,7 +41,15 @@ test('public feed rejects unauthorized writes, strips private fields and expires
   assert.equal((await call(frame)).status,200);
   assert.deepEqual((await call()).live.targets,[point]);
   assert.ok(!stored.includes('private'));
-  now+=3000;
+  assert.equal((await call({...frame,tsMs:now-5000})).status,400);
+  now+=4000;
+  assert.equal((await call({...frame,tsMs:now-3200})).status,200);
+  now+=1200;
+  const fresh=await call();
+  assert.equal(fresh.ageMs,1200);
+  assert.equal(fresh.stale,false);
+  assert.deepEqual(fresh.live.targets,[point]);
+  now+=1800;
   assert.equal((await call()).live,null);
   await call({version:2,sharing:false,tsMs:now});
   await call(frame);
